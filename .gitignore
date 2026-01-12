@@ -1,0 +1,133 @@
+############################################################
+# OS / Editor temp
+############################################################
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+*.tmp
+
+############################################################
+# CMake / C++ build outputs
+############################################################
+# Build directories (common conventions)
+build/
+build-*/
+cmake-build-*/
+out/
+bin/
+lib/
+
+# CMake generated files (in-source build safety net)
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+compile_commands.json
+CTestTestfile.cmake
+Testing/
+_install/
+install/
+
+# Ninja / other generators
+.ninja_deps
+.ninja_log
+rules.ninja
+
+# Static/shared libs & objects
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.so.*
+*.dylib
+*.dll
+*.exe
+*.out
+*.pdb
+*.idb
+*.dSYM/
+
+############################################################
+# Python artifacts
+############################################################
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+.conda/
+conda-env/
+
+# Packaging / build
+dist/
+build/
+*.egg-info/
+.eggs/
+pip-wheel-metadata/
+.wheels/
+*.whl
+
+# Test / coverage
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+coverage.xml
+
+############################################################
+# Python <-> C/C++ extension build artifacts
+############################################################
+# e.g. pybind11/cython native modules
+*.pyd
+*.so
+*.dylib
+
+############################################################
+# Jupyter / notebooks
+############################################################
+.ipynb_checkpoints/
+
+############################################################
+# Logs
+############################################################
+*.log
+logs/
+log/
+
+############################################################
+# IDEs
+############################################################
+# VSCode
+.vscode/
+!.vscode/settings.json
+!.vscode/launch.json
+!.vscode/tasks.json
+!.vscode/c_cpp_properties.json
+!.vscode/extensions.json
+
+# JetBrains (CLion/PyCharm)
+.idea/
+cmake-build-debug/
+cmake-build-release/
+
+# Visual Studio
+.vs/
+*.sln
+*.vcxproj*
+*.user
+
+############################################################
+# Misc
+############################################################
+*.cache
+.cache/
