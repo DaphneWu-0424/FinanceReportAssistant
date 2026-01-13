@@ -1,0 +1,169 @@
+import json
+import streamlit as st
+from ledger_client import LedgerClient, RpcConfig
+
+st.set_page_config(page_title="Personal Finance Ledger", layout="wide")
+
+
+def get_client() -> LedgerClient:
+    if "client" not in st.session_state:
+        cfg = RpcConfig(
+            exe_path=r".\build\cpp_core\finance_app.exe",
+            workdir=".",  # run from project root so ./data is correct
+            encoding="utf-8",
+        )
+        st.session_state.client = LedgerClient(cfg)
+    return st.session_state.client
+
+
+def rpc(line: str):
+    client = get_client()
+    raw = client.request(line)
+    try:
+        return json.loads(raw)
+    except Exception:
+        return {"ok": False, "error": "Non-JSON response", "raw": raw}
+
+
+st.title("Personal Finance Ledger")
+
+page = st.sidebar.radio("Pages", ["Add Record", "Records", "Report & Budget"])
+
+# ---------------- Add Record ----------------
+if page == "Add Record":
+    st.subheader("Add a new record")
+    col1, col2, col3 = st.columns(3)
+
+    with col1:
+        date = st.text_input("Date (YYYY-MM-DD)", value="2025-12-14")
+    with col2:
+        rtype = st.selectbox("Type", ["expense", "income"])
+    with col3:
+        amount = st.number_input("Amount", min_value=0.0, value=120.0, step=1.0)
+
+    col4, col5 = st.columns(2)
+    with col4:
+        category = st.text_input("Category", value="Food")
+    with col5:
+        note = st.text_input("Note", value="Haidilao dinner")
+
+    if st.button("Submit", type="primary"):
+        payload = {
+            "date": date,
+            "type": rtype,
+            "amount": amount,
+            "category": category,
+            "note": note,
+        }
+        line = "add-record " + json.dumps(payload, ensure_ascii=False)
+        res = rpc(line)
+
+        if res.get("ok") is True:
+            st.success(f"Added successfully. ID = {res.get('id')}")
+        else:
+            st.error(res.get("error", "Unknown error"))
+            st.json(res)
+
+    st.divider()
+    st.caption("Tip: this page calls C++ core via --rpc (stdin/stdout). No CLI JSON quoting issues.")
+
+# ---------------- Records ----------------
+elif page == "Records":
+    st.subheader("Records list")
+
+    colA, colB = st.columns(2)
+    with colA:
+        y = st.number_input("Year", min_value=2000, max_value=2100, value=2025, step=1)
+    with colB:
+        m = st.number_input("Month", min_value=1, max_value=12, value=12, step=1)
+
+    colC, colD = st.columns([1, 2])
+    with colC:
+        if st.button("Load records"):
+            # you said list-records is supported
+            res = rpc(f"list-records {int(y)} {int(m)}")
+            st.session_state.last_records_res = res
+
+    if "last_records_res" in st.session_state:
+        res = st.session_state.last_records_res
+        if res.get("ok") is False and "records" not in res:
+            st.error(res.get("error", "Failed to load records"))
+            st.json(res)
+        else:
+            # accept either {"records":[...]} or {"ok":true,"records":[...]}
+            records = res.get("records", [])
+            if not records:
+                st.info("No records found.")
+            else:
+                st.dataframe(records, use_container_width=True)
+
+                st.divider()
+                st.subheader("Delete by ID")
+                del_id = st.number_input("Record ID", min_value=1, value=1, step=1)
+                if st.button("Delete"):
+                    dres = rpc(f"delete-record {int(del_id)}")
+                    if dres.get("ok") is True:
+                        st.success("Deleted.")
+                        # refresh
+                        st.session_state.last_records_res = rpc(f"list-records {int(y)} {int(m)}")
+                    else:
+                        st.error(dres.get("error", "Delete failed"))
+                        st.json(dres)
+
+# ---------------- Report & Budget ----------------
+else:
+    st.subheader("Monthly report & budget")
+    col1, col2, col3 = st.columns(3)
+    with col1:
+        y = st.number_input("Year", min_value=2000, max_value=2100, value=2025, step=1, key="rep_y")
+    with col2:
+        m = st.number_input("Month", min_value=1, max_value=12, value=12, step=1, key="rep_m")
+    with col3:
+        if st.button("Load report", type="primary"):
+            st.session_state.report = rpc(f"monthly-report {int(y)} {int(m)}")
+            st.session_state.stats = rpc(f"category-stats {int(y)} {int(m)}")
+            st.session_state.budget_status = rpc(f"budget-status {int(y)} {int(m)}")
+
+    if "report" in st.session_state:
+        report = st.session_state.report
+        if report.get("ok") is False:
+            st.error(report.get("error", "Report failed"))
+            st.json(report)
+        else:
+            c1, c2, c3 = st.columns(3)
+            c1.metric("Total Income", report.get("totalIncome", 0))
+            c2.metric("Total Expense", report.get("totalExpense", 0))
+            c3.metric("Balance", report.get("balance", 0))
+
+            st.divider()
+            st.subheader("Expense by category")
+            # monthly-report already includes expenseByCategory; use it first
+            by_cat = report.get("expenseByCategory", [])
+            if by_cat:
+                st.dataframe(by_cat, use_container_width=True)
+            else:
+                st.info("No expense categories.")
+
+    st.divider()
+    st.subheader("Set monthly budget (expense)")
+    bcol1, bcol2 = st.columns([1, 2])
+    with bcol1:
+        budget_amt = st.number_input("Budget amount", min_value=0.0, value=3000.0, step=50.0)
+    if st.button("Set budget"):
+        sres = rpc(f"set-budget {int(st.session_state.rep_y)} {int(st.session_state.rep_m)} {float(budget_amt)}")
+        if sres.get("ok") is True:
+            st.success("Budget set.")
+            st.session_state.budget_status = rpc(f"budget-status {int(st.session_state.rep_y)} {int(st.session_state.rep_m)}")
+        else:
+            st.error(sres.get("error", "Failed to set budget"))
+            st.json(sres)
+
+    if "budget_status" in st.session_state:
+        bs = st.session_state.budget_status
+        if bs.get("ok") is False:
+            st.warning("Budget status unavailable.")
+            st.json(bs)
+        else:
+            # accept any shape; display as JSON so it adapts to your fields
+            st.subheader("Budget status")
+            st.json(bs)
