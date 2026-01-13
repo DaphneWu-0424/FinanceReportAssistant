@@ -1,8 +1,21 @@
 import json
 import streamlit as st
 from ledger_client import LedgerClient, RpcConfig
+from ai_layer.client import AIClient
+from ai_layer.config import AIConfig
+import os
+from pathlib import Path
+from dotenv import load_dotenv
+
+load_dotenv(Path(__file__).resolve().parent / ".env", override=False)
 
 st.set_page_config(page_title="Personal Finance Ledger", layout="wide")
+
+
+def get_ai() -> AIClient:
+    if "ai" not in st.session_state:
+        st.session_state.ai = AIClient(AIConfig.from_env())
+    return st.session_state.ai
 
 
 def get_client() -> LedgerClient:
@@ -27,7 +40,7 @@ def rpc(line: str):
 
 st.title("Personal Finance Ledger")
 
-page = st.sidebar.radio("Pages", ["Add Record", "Records", "Report & Budget"])
+page = st.sidebar.radio("Pages", ["Add Record", "Records", "Report & Budget", "AI Assistant"])
 
 # ---------------- Add Record ----------------
 if page == "Add Record":
@@ -109,6 +122,66 @@ elif page == "Records":
                     else:
                         st.error(dres.get("error", "Delete failed"))
                         st.json(dres)
+
+elif page == "AI Assistant":
+    st.subheader("AI Assistant")
+
+    tab1, tab2 = st.tabs(["Natural language → JSON", "Monthly insights"])
+
+    # ---------- Tab 1 ----------
+    with tab1:
+        st.write("Input one sentence, AI converts it into a ledger JSON record.")
+        user_text = st.text_area("Describe a transaction", value="Dec 14, Haidilao dinner 120 RMB", height=120)
+
+        if st.button("Parse", key="ai_parse_btn"):
+            ai = get_ai()
+            try:
+                draft = ai.nl_to_record(user_text)
+                st.session_state.ai_draft = draft.model_dump()
+            except Exception as e:
+                st.error(f"AI parse failed: {e}")
+
+        if "ai_draft" in st.session_state:
+            st.success("Parsed!")
+            st.json(st.session_state.ai_draft)
+
+            if st.button("Submit this record to ledger", key="ai_submit_btn"):
+                line = "add-record " + json.dumps(st.session_state.ai_draft, ensure_ascii=False)
+                res = rpc(line)
+                if res.get("ok") is True:
+                    st.success(f"Added successfully. ID = {res.get('id')}")
+                    del st.session_state.ai_draft
+                else:
+                    st.error(res.get("error", "Unknown error"))
+                    st.json(res)
+
+    # ---------- Tab 2 ----------
+    with tab2:
+        st.write("Generate monthly suggestions based on records/report/budget_status.")
+        colA, colB = st.columns(2)
+        with colA:
+            y = st.number_input("Year", min_value=2000, max_value=2100, value=2025, step=1, key="ai_y")
+        with colB:
+            m = st.number_input("Month", min_value=1, max_value=12, value=12, step=1, key="ai_m")
+
+        if st.button("Generate insights", key="ai_insights_btn"):
+            records = rpc(f"list-records {int(y)} {int(m)}").get("records", [])
+            report = rpc(f"monthly-report {int(y)} {int(m)}")
+            budget_status = rpc(f"budget-status {int(y)} {int(m)}")
+
+            context = {"records": records, "report": report, "budget_status": budget_status}
+            ai = get_ai()
+            month = f"{int(y):04d}-{int(m):02d}"
+
+            try:
+                advice = ai.month_advice(month, context)
+                st.session_state.ai_advice = advice.model_dump()
+            except Exception as e:
+                st.error(f"AI advice failed: {e}")
+
+        if "ai_advice" in st.session_state:
+            st.success("Done")
+            st.json(st.session_state.ai_advice)
 
 # ---------------- Report & Budget ----------------
 else:
