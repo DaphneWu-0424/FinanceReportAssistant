@@ -132,3 +132,5 @@ cmake-build-release/
 *.cache
 .cache/
 .env
+
+/data
