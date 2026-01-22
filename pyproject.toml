@@ -1,0 +1,26 @@
+[project]
+name = "financereportassistant"
+version = "0.1.0"
+description = ""
+authors = [
+    {name = "yueyingwu",email = "3265918933@qq.com"}
+]
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "streamlit (>=1.52.2,<2.0.0)",
+    "httpx (>=0.28.1,<0.29.0)",
+    "openai (>=2.15.0,<3.0.0)",
+    "pydantic (>=2.12.5,<3.0.0)",
+    "python-dotenv (>=1.2.1,<2.0.0)"
+]
+
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
+
+[[tool.poetry.source]]
+name = "tsinghua"
+url = "https://mirrors.aliyun.com/pypi/simple/"
+priority = "primary"

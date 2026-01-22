@@ -6,6 +6,7 @@
 #include <sstream>
 #include <limits>
 #include <cctype>
+#include <filesystem>
 
 namespace ledger::cli {
 namespace {
@@ -414,10 +415,34 @@ int runRpc(FinanceApp& app) {
             }
             continue;
         }
+        if (cmd == "debug-path") {
+            namespace fs = std::filesystem;
+
+            std::string cwd = fs::current_path().string();
+
+            // 注意：这里我直接把 FinanceApp 默认的相对路径也给你算出来
+            // 如果你想看“FinanceApp 实际使用的 recordsFile_”，需要在 FinanceApp 里加 getter
+            std::string recordsRel = "./data/records.csv";
+            std::string budgetsRel = "./data/budgets.csv";
+            
+            std::ostringstream os;
+            os << "{"
+               << "\"ok\":true,"
+               << "\"cwd\":\"" << json_min::escapeString(fs::current_path().string()) << "\","
+               << "\"recordsFile\":\"" << json_min::escapeString(fs::absolute("./data/records.csv").string()) << "\","
+               << "\"budgetsFile\":\"" << json_min::escapeString(fs::absolute("./data/budgets.csv").string()) << "\","
+               << "\"recordsExists\":" << (fs::exists("./data/records.csv") ? "true":"false") << ","
+               << "\"budgetsExists\":" << (fs::exists("./data/budgets.csv") ? "true":"false")
+               << "}";
+            std::cout << os.str() << "\n";
+            continue;
+        }
 
         std::cout << jsonErr("unknown command") << "\n";
     }
     return 0;
+
+    
 }
 
 } // namespace ledger::cli
