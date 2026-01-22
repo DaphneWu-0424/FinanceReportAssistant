@@ -4,7 +4,7 @@
 #include "ledger/cli.h"
 
 int main(int argc, char* argv[]) {
-    ledger::FinanceApp app;
+    ledger::FinanceApp app("./data/records.csv", "./data/budgets.csv");
 
     if (!app.load()) {
         std::cerr << "[WARN] Failed to load history data. Starting with empty dataset.\n";

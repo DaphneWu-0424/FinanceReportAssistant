@@ -1,6 +1,7 @@
 #include "ledger/finance_app.h"
 #include "ledger/storage.h"
 #include <algorithm>
+#include <iostream>
 
 namespace ledger {
 
@@ -17,6 +18,8 @@ bool FinanceApp::load() {
 bool FinanceApp::save() const {
     bool ok1 = saveRecordsCsv(recordsFile_, records_);
     bool ok2 = saveBudgetsCsv(budgetsFile_, budgets_);
+    std::cerr << "[SAVE] records=" << ok1 << " file=" << recordsFile_ << "\n";
+    std::cerr << "[SAVE] budgets=" << ok2 << " file=" << budgetsFile_ << "\n";
     return ok1 && ok2;
 }
 
@@ -30,6 +33,7 @@ int FinanceApp::addRecord(const Record& r) {
     Record copy = r;
     if (copy.id == 0) copy.id = nextId_++;
     records_.push_back(copy);
+    save();
     return copy.id;
 }
 
@@ -38,6 +42,7 @@ bool FinanceApp::deleteRecord(int id) {
                              [&](const Record& r){ return r.id == id; });
     if (it == records_.end()) return false;
     records_.erase(it, records_.end());
+    save();
     return true;
 }
 
@@ -80,6 +85,7 @@ void FinanceApp::setBudget(int year, int month, double amount) {
         }
     }
     budgets_.push_back(Budget{year, month, amount});
+    save();
 }
 
 std::optional<Budget> FinanceApp::getBudget(int year, int month) const {

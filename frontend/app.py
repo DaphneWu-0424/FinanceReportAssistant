@@ -9,6 +9,8 @@ from dotenv import load_dotenv
 
 load_dotenv(Path(__file__).resolve().parent / ".env", override=False)
 
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+EXE_PATH = PROJECT_ROOT / "build" / "cpp_core" / "finance_app.exe"
 st.set_page_config(page_title="Personal Finance Ledger", layout="wide")
 
 
@@ -21,8 +23,8 @@ def get_ai() -> AIClient:
 def get_client() -> LedgerClient:
     if "client" not in st.session_state:
         cfg = RpcConfig(
-            exe_path=r".\build\cpp_core\finance_app.exe",
-            workdir=".",  # run from project root so ./data is correct
+            exe_path=str(EXE_PATH),
+            workdir=str(PROJECT_ROOT),  # run from project root so ./data is correct
             encoding="utf-8",
         )
         st.session_state.client = LedgerClient(cfg)
@@ -41,7 +43,22 @@ def rpc(line: str):
 st.title("Personal Finance Ledger")
 
 page = st.sidebar.radio("Pages", ["Add Record", "Records", "Report & Budget", "AI Assistant"])
+st.sidebar.divider()
+st.sidebar.subheader("Debug")
 
+# 1) 关闭 RPC 进程（测试退出/析构是否会写入CSV）
+if st.sidebar.button("Close RPC process (test)"):
+    get_client().close()
+    st.sidebar.success("RPC process closed.")
+
+# 2) 查询 C++ 当前工作目录 / 真实写入路径（需要你 C++ 支持 debug-path 命令）
+if st.sidebar.button("Show C++ paths (debug-path)"):
+    try:
+        res = rpc("debug-path")
+        st.sidebar.write("C++ path info:")
+        st.sidebar.json(res)
+    except Exception as e:
+        st.sidebar.error(f"debug-path failed: {e}")
 # ---------------- Add Record ----------------
 if page == "Add Record":
     st.subheader("Add a new record")

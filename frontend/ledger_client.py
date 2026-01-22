@@ -37,6 +37,14 @@ class LedgerClient:
             bufsize=1,               # line-buffer
         )
 
+        def _drain_err(p):
+            if not p.stderr:
+                return
+            for line in p.stderr:
+                print("[cpp]", line.rstrip())  # 先打印出来定位
+
+        threading.Thread(target=_drain_err, args=(self._proc,), daemon=True).start()
+
     def close(self) -> None:
         if not self._proc:
             return
